@@ -5,19 +5,8 @@
 Combine two tuples element-wise using a custom function.
 
 ```cpp
-template <typename F, id_t ...I, id_t ...J, typename ...T, typename ...U>
-decltype(auto) zipwith(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    const detail::tuple_t<detail::id_sequence_t<J...>, U...>& u,
-    F&& lambda
-);
-
-template <typename F, id_t ...I, id_t ...J, typename ...T, typename ...U>
-decltype(auto) zipwith(
-    detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t,
-    detail::tuple_t<detail::id_sequence_t<J...>, U...>&& u,
-    F&& lambda
-);
+decltype(auto) zipwith(const T& first, const U& second, F&& lambda);
+decltype(auto) zipwith(T&& first, U&& second, F&& lambda);
 ```
 
 ## Category
@@ -42,12 +31,11 @@ A new tuple where each element is the result of the function applied to paired e
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying inputs.
+- **Creates New:** Returns a separate result. Rvalue inputs may be moved from.
 - **Element-Wise Function:** Function receives paired elements from same index.
 - **Length:** Result size is `min(size_first, size_second)`.
-- **Move Support:** Elements are moved if inputs are rvalues.
+- **Move Support:** When both inputs are mutable rvalues, their owned elements can be moved.
 - **Type Inference:** Result element type inferred from function return type.
-- **Compile-Time:** Fully `constexpr` evaluated.
 
 ## Use Cases
 

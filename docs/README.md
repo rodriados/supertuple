@@ -1,60 +1,20 @@
 # SuperTuple Documentation
 
-Welcome to the SuperTuple documentation! This directory contains comprehensive documentation for the SuperTuple library.
+Start with [installation](installation.md) and the [usage guide](usage.md).
+If you already use `std::tuple`, see [migrating to SuperTuple](interop.md).
 
-## Documents
+## Guides
 
-### Getting Started
+- [Tuple types and ownership](tuples.md) covers deduction, references, lifetimes and structured bindings.
+- [Examples](examples.md) show folds, scans and geometry calculations.
+- [Advanced topics](advanced.md) covers generic callables, constant evaluation and CUDA.
+- [Performance](performance.md) explains operation costs and how to inspect generated code.
 
-- **[Installation](installation.md)** — Step-by-step setup instructions for your project
-- **[Usage Guide](usage.md)** — Practical tutorial with basic concepts and common patterns
-- **[Quick Examples](examples.md)** — Practical examples from basic to advanced usage
+## Reference
 
-### References
-
-- **[Tuple Types Guide](tuples.md)** — In-depth guide to `tuple_t`, `ntuple_t`, and `pair_t`
-- **[API Reference](api.md)** — Detailed type signatures and interfaces
-- **[Operations Reference](operations.md)** — Index of all 21 operations organized by category
-- **[Detailed Operations](operations/)** — Individual pages for each operation with signatures, examples, and use cases
-- **[Interoperability Guide](interop.md)** — Converting between SuperTuple and std::tuple, integration patterns
-
-### Advanced & Performance
-
-- **[Advanced Topics](advanced.md)** — Compile-time computing, CUDA support, template metaprogramming
-- **[Performance Guide](performance.md)** — Optimization strategies, complexity analysis, benchmarking
-
-### Development
-
-- **[Contributing](../CONTRIBUTING.md)** — Guidelines for contributors, development setup, code standards
-
-## Quick Start
-
-New to SuperTuple? Follow this learning path:
-
-1. **[Installation](installation.md)** — Get set up in 5 minutes
-2. **[Usage Guide](usage.md)** — Learn core concepts and patterns
-3. **[Tuple Types Guide](tuples.md)** — Understand the three tuple types
-4. **[Quick Examples](examples.md)** — See real-world usage scenarios
-
-**Ready for details?** — [API Reference](api.md)\
-**Want to optimize?** — [Performance Guide](performance.md)\
-
-## About SuperTuple
-
-SuperTuple is a powerful yet lightweight C++17 tuple implementation designed for functional programming. It provides:
-
-- **Memory-efficient tuples** equivalent to structs
-- **Haskell-inspired API** with familiar functional operations
-- **Zero runtime overhead** through `constexpr` evaluation
-- **21 Built-in Operations**
-
-**Access (3):** `get`, `set`, `tie`\
-**List (9):** `head`, `tail`, `last`, `init`, `append`, `prepend`, `concat`, `reverse`, `select`\
-**Folding (2):** `foldl`, `foldr`, `scanl`, `scanr`\
-**Transform (4):** `apply`, `zip`, `zipwith`, `convert`\
-**Iteration (3):** `foreach`, `rforeach`, `forward`
-
-**Want to know more?** — [Operations Reference](operations/README.md).
+- [API reference](api.md) gives call forms and return values.
+- [Operations by task](operations/README.md) links to examples for each function.
+- [Contributing](../CONTRIBUTING.md) explains how to build and test changes.
 
 ## Example
 
@@ -76,9 +36,9 @@ int main() {
     auto squares = st::apply(numbers, square);          // (1, 4, 9, 16, 25)
 
     // Combine tuples
-    auto total = st::zipwith(numbers, squared, add);    // (2, 6, 12, 20, 30)
+    auto total = st::zipwith(numbers, squares, add);    // (2, 6, 12, 20, 30)
 
-    return 0;
+    return sums == 15 && total == st::tuple_t(2, 6, 12, 20, 30) ? 0 : 1;
 }
 ```
 

@@ -1,6 +1,7 @@
 # Tuple Types Guide
 
-This guide provides in-depth coverage of SuperTuple's tuple types and how to choose between them.
+Examples use `<supertuple/api.h>` and `namespace st = supertuple;`.
+Include `<cassert>` for the runtime assertions.
 
 ## Core Tuple Types
 
@@ -20,23 +21,12 @@ auto mixed = st::tuple_t(1, 3.14, "hello", true);
 - Each element type is part of the type signature
 - Access by index or by unique type
 - Most flexible tuple type
-- Zero runtime overhead
 
 **When to use:**
 - Grouping heterogeneous data (e.g., configuration, return values)
 - When elements have distinct types
 - Building type-safe data structures
 - Compile-time polymorphism
-
-**Key Members:**
-```cpp
-static constexpr size_t count;  // Number of elements
-
-T& get<int>();                  // Access by index
-T& get<T>();                    // Access by unique type
-void set<int>(value);           // Modify by index
-void set<T>(value);             // Modify by unique type
-```
 
 **Example:**
 ```cpp
@@ -60,9 +50,7 @@ auto point_3d = st::ntuple_t(1.0, 2.0, 3.0);
 **Characteristics:**
 - All elements have the same type
 - Fixed size known at compile time
-- Optimized for uniform-type collections
 - Similar to `std::array<T, N>` but with functional operations
-- Zero runtime overhead
 
 **When to use:**
 - Fixed-size numeric vectors/points
@@ -70,21 +58,12 @@ auto point_3d = st::ntuple_t(1.0, 2.0, 3.0);
 - Homogeneous collections where type uniformity is desired
 - Geometry, signal processing, physics calculations
 
-**Key Members:**
-```cpp
-static constexpr size_t count;  // Always equals N
-
-T& get<int>();                  // Access by index (same as array)
-void set<int>(value);           // Modify by index
-```
-
 **Example:**
 ```cpp
 namespace st = supertuple;
 
 auto point_2d = st::ntuple_t(3.0, 4.0);
 auto point_3d = st::ntuple_t(1.0, 2.0, 3.0);
-auto point_9d = st::ntuple_t(...9 values...);
 
 auto scaled = st::apply(point_2d, [](auto x) { return x * 2.0; });
 ```
@@ -104,26 +83,12 @@ auto coord = st::pair_t(42, 3.14);
 - Exactly 2 elements
 - Lightweight container for dual values
 - Inherits from `tuple_t<T, U>`
-- All tuple operations apply
-- Zero runtime overhead
 
 **When to use:**
 - Pairing two values (result of `zip` operations)
 - Key-value associations
 - Coordinates or dual measurements
 - Result of binary operations
-
-**Key Members:**
-```cpp
-static constexpr size_t count = 2;
-
-T& get<int>();
-T& get<T>();            // First element type
-U& get<U>();            // Second element type
-void set<int>(value);
-void set<T>(value);     // First element type
-void set<U>(value);     // Second element type
-```
 
 **Example:**
 ```cpp
@@ -243,7 +208,7 @@ auto version = st::get<double>(config);   // 3.14
 
 **Best for:** Type-safe semantic access, self-documenting code.
 
-**⚠ Important:** Type-based access only works if each type appears exactly once. Use index-based access if types repeat:
+**⚠ Important:** Type-based access requires the requested type to appear exactly once. Use index-based access if types repeat:
 
 ```cpp
 // This won't compile - two ints!
@@ -258,98 +223,77 @@ auto second_int = st::get<2>(tuple);  // 3
 ### Structured Bindings
 
 ```cpp
-auto [x, y, z] = point;  // C++17 decomposition
+auto point = st::ntuple_t(1, 2, 3);
+auto [x, y, z] = point;
 ```
 
 ---
 
-## Memory Layout
+## Ownership and references
 
-### Tuple Memory Representation
+Class template argument deduction for `tuple_t(x)` takes the element type by
+value. An lvalue `int` gives `tuple_t<int>`. An array such as a string literal
+decays to a pointer, so use `std::string` if you need an owned string.
 
-SuperTuple tuples are typically zero-cost abstractions that compile to efficient structures:
+| Expression | Effect for an lvalue `int x` and an owning tuple `t` |
+| --- | --- |
+| `st::tuple_t(x)` | Copies the value |
+| `st::tie(x)` or `st::tuple_t<int&>(x)` | Refers to `x` |
+| `auto n = st::get<0>(t)` | Copies the first element |
+| `auto& n = st::get<0>(t)` | Aliases the element, respecting constness |
+| `st::set<0>(t, x)` | Assigns into the first element and returns `void` |
+| `st::append(t, x)` | Copies existing values and stores `x` as an `int&` |
+| `st::prepend(std::move(t), int{x})` | Can move existing values and stores a new `int` by value |
 
-```cpp
-auto tuple = st::tuple_t(1, 2.5, "hello");
-// Conceptually similar to:
-// struct { int _0; double _1; const char* _2; };
-```
-
-**Characteristics:**
-- No runtime overhead
-- Layout depends on compiler/architecture alignment
-- Similar memory footprint to hand-written structs
-- Elements may have padding for alignment
-
-### Homogeneous Tuple Layout
-
-```cpp
-auto point = st::ntuple_t(1.0, 2.0, 3.0);
-// Conceptually: double[3] with functional operations
-// Contiguous memory block
-```
-
----
-
-## Immutability & Mutability Semantics
-
-### Creating New vs. Modifying
-
-By default, SuperTuple operations create new tuples (functional style):
+`append` and `prepend` deduce the added element from a forwarding reference.
+Use a value expression when the result needs to outlive the variable.
 
 ```cpp
-auto original = st::tuple_t(1, 2, 3);
+#include <supertuple/api.h>
+#include <cassert>
+#include <type_traits>
 
-// Creates new tuple (non-mutating)
-auto extended = st::append(original, 4);
+namespace st = supertuple;
 
-// Original unchanged
-assert(original == st::tuple_t(1, 2, 3));
-assert(extended == st::tuple_t(1, 2, 3, 4));
-```
+int main() {
+    int x = 7;
+    auto owned = st::tuple_t(x);
+    auto refs = st::tie(x);
+    auto extended = st::append(owned, x);
+    static_assert(std::is_same_v<decltype(extended), st::tuple_t<int, int&>>);
 
-### In-Place Modification
-
-Use `set` for in-place mutations:
-
-```cpp
-auto mutable_data = st::tuple_t(1, 2, 3);
-st::set<0>(mutable_data, 100);  // Modifies mutable_data directly
-```
-
-### Constness
-
-Const tuples support const access:
-
-```cpp
-const auto immutable = st::tuple_t(1, 2, 3);
-auto value = st::get<0>(immutable);  // Returns const reference
-```
-
----
-
-## Advanced: Template Metaprogramming
-
-Access tuple properties at compile time:
-
-```cpp
-template <typename T>
-void process_tuple(const T& tuple) {
-    // Get count of elements
-    constexpr size_t n = std::tuple_size_v<T>;  // Works with SuperTuple
-
-    // Iterate with index_sequence
-    process_elements(tuple, std::make_index_sequence<n>{});
+    st::set<0>(refs, 9);
+    assert(st::get<0>(owned) == 7);
+    assert(st::get<1>(extended) == 9);
+    auto& alias = st::get<0>(refs);
+    alias = 12;
+    assert(x == 12);
 }
 ```
 
-SuperTuple tuples are compatible with standard library concepts for compile-time introspection.
+Copying a reference tuple keeps the aliases. A const tuple of references
+can still refer to mutable objects. Avoid returning `tie(local)` or
+`append(t, local)` from a function when `local` will be destroyed on return.
+Likewise, a reference obtained from `get` on a temporary owning tuple can
+dangle at the end of the statement. Copy or move the value out instead.
 
----
+## Memory layout
 
-## See Also
+`ntuple_t` has a fixed element count but uses tuple storage. Use an array
+when you need contiguous elements for pointer arithmetic. See
+[layout and performance](performance.md#memory-layout).
 
-- [Operations Reference](operations/README.md) — Functional operations on tuples
-- [API Reference](api.md) — Detailed type signatures
-- [Usage Guide](usage.md) — Practical patterns
-- [Examples](examples.md) — Real-world usage
+## Compile-time introspection
+
+```cpp
+#include <supertuple/api.h>
+#include <tuple>
+#include <type_traits>
+
+using Config = supertuple::tuple_t<int, bool>;
+static_assert(Config::count == 2);
+static_assert(std::tuple_size_v<Config> == 2);
+static_assert(std::is_same_v<std::tuple_element_t<1, Config>, bool>);
+```
+
+See the [API reference](api.md) and [operation examples](operations/README.md).

@@ -5,11 +5,8 @@
 Create a new tuple with elements in reverse order.
 
 ```cpp
-template <id_t ...I, typename ...T>
-decltype(auto) reverse(const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t);
-
-template <id_t ...I, typename ...T>
-decltype(auto) reverse(detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t);
+decltype(auto) reverse(const T& tuple);
+decltype(auto) reverse(T&& tuple);
 ```
 
 ## Category
@@ -34,11 +31,10 @@ A new tuple with elements in reverse order. Types remain identical (no change to
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying the input.
+- **Creates New:** Copies owned elements from lvalues and can move them from rvalues.
 - **Order Reversal:** Element at index `i` moves to index `N-1-i`.
 - **Type Preservation:** Element types remain the same, just reordered.
 - **Index Inversion:** Uses `select` operation internally with reversed index sequence.
-- **Compile-Time:** Fully `constexpr` evaluated.
 
 ## Use Cases
 

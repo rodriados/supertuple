@@ -5,19 +5,10 @@
 Perform left-fold or right-fold reduction over a tuple.
 
 ```cpp
-template <typename F, typename B, id_t ...I, typename ...T>
-decltype(auto) foldl(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    F&& lambda, B&& base
-);
-
-template <typename F, id_t ...I, typename ...T>
-decltype(auto) foldl(
-    const detail::tuple_t<detail::id_sequence_t<0, I...>, T...>& t,
-    F&& lambda
-);
-
-// Similar signatures for foldr (right-fold)
+decltype(auto) foldl(const T& tuple, F&& lambda);
+decltype(auto) foldl(const T& tuple, F&& lambda, B&& base);
+decltype(auto) foldr(const T& tuple, F&& lambda);
+decltype(auto) foldr(const T& tuple, F&& lambda, B&& base);
 ```
 
 ## Category
@@ -34,13 +25,13 @@ Folding/Reduction Operations
 
 ```cpp
 // Left-fold with base value
-auto result = st::foldl(my_tuple, [](auto acc, auto x) { return acc + x; }, 0);
+auto seeded = st::foldl(my_tuple, [](auto acc, auto x) { return acc + x; }, 0);
 
 // Left-fold without base (uses first element)
-auto result = st::foldl(my_tuple, [](auto a, auto b) { return a + b; });
+auto unseeded = st::foldl(my_tuple, [](auto a, auto b) { return a + b; });
 
 // Right-fold
-auto result = st::foldr(my_tuple, [](auto a, auto b) { return std::pow(a, b); });
+auto right = st::foldr(my_tuple, [](auto a, auto b) { return std::pow(a, b); });
 ```
 
 ## Return Type
@@ -50,11 +41,10 @@ The type depends on the function return type and base value (if provided).
 ## Behavior
 
 - **With Base:** Accumulator starts with base, applies function to each element sequentially.
-- **Without Base:** Accumulator starts with first element, applies function from second element onward.
-- **Left-Fold:** Processes `((...((base, x₀), x₁), ...), xₙ)`.
-- **Right-Fold:** Processes `(x₀, (x₁, (..., (xₙ, base))))`.
-- **Associativity:** Results differ between foldl and foldr for non-associative operations.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Without Base:** Use a nonempty tuple. `foldl` starts with the first element and `foldr` with the last.
+- **Left-Fold:** Processes `((...((base, a), b), ...), z)`.
+- **Right-Fold:** Processes `(a, (b, (..., (z, base))))`.
+- **Associativity:** Non-associative operations can give different results for the two directions.
 
 ## Use Cases
 
@@ -107,4 +97,3 @@ auto sum_sq = st::foldl(
 - [scan](scan.md) — Like fold but returns intermediate results
 - [apply](apply.md) — Transform elements before folding
 - [accumulate pattern with apply/foldl](apply.md) — Common composition
-

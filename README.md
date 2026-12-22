@@ -1,8 +1,12 @@
 # SuperTuple
-![license MIT](https://img.shields.io/badge/license-MIT-lightgrey.svg)
-![version dev](https://img.shields.io/badge/version-1.2-green.svg)
 
-A powerful yet lightweight C++17 tuple implementation for functional-programming.
+[![MIT license](https://img.shields.io/badge/license-MIT-lightgrey.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/rodriados/supertuple)](https://github.com/rodriados/supertuple/releases/latest)
+[![CI](https://img.shields.io/github/check-suites/rodriados/supertuple/master?logo=github)](https://github.com/rodriados/supertuple/actions)
+
+SuperTuple is a header-only C++17 library for working with fixed-size tuples.
+It combines heterogeneous storage and structured bindings with operations inspired
+by Haskell lists.
 
 ## Motivation
 As a functional-programming enthusiast, specially for [Haskell](https://www.haskell.org/),
@@ -24,42 +28,47 @@ and memory efficiency that **SuperTuple** provides.
 - **Composable**: Functions can be chained for expressive and readable code.
 - **Zero Runtime Overhead**: Operations are evaluated at compile-time using `constexpr`.
 
-## Install
-**SuperTuple** is a single-header library. To use it:
-- Either **copy the header** by downloading `supertuple.h` from the
-[latest release](https://github.com/rodriados/supertuple/releases/latest) and including
-it directly in your project.
-- Or use **CMake integration** to install via CMake for project or system-wide use.
-
-## Usage
-**SuperTuple** provides a functional tuple type, `supertuple::tuple_t`, and a variety
-of operations inspired by Haskell’s list functions. Below is an example of a key
-operation.
-
 ## Example
-The `foldl` function performs a reduce operation over a tuple with an optional initial
-value and a binary operation.
+
+To **sum the squares**, use `apply` to square each element, then `foldl` to add the results.
+The `static_assert` checks the whole computation at compile time.
+
 ```cpp
 #include <supertuple/api.h>
 
-constexpr auto result = supertuple::foldl(
-    supertuple::tuple_t(1, 2, 3)
-  , [](auto acc, auto x) { return acc + x; }
-); // result == 6 (1 + 2 + 3)
+namespace st = supertuple;
+
+constexpr auto numbers = st::tuple_t(1, 2, 3, 4);
+constexpr auto squares = st::apply(numbers, [](auto x) { return x * x; });
+constexpr auto sum = st::foldl(squares, [](auto a, auto b) { return a + b; });
+
+static_assert(sum == 30);
 ```
 
-## Documentation
+## Install
 
-Please, read our [Documentation](docs/README.md) for details on usage and functions
-API currently available.
+Download [supertuple.h](https://github.com/rodriados/supertuple/releases/latest/download/supertuple.h)
+and use `#include "supertuple.h"` in place of the include above. With CMake,
+link `SuperTuple::SuperTuple` and include `<supertuple/api.h>`.
+See the [installation guide](docs/installation.md) for both workflows.
 
-## License
+## Choosing an operation
 
-**SuperTuple** is licensed under the MIT License. See
-[LICENSE](https://github.com/rodriados/supertuple/blob/main/LICENSE) for details.
+| Task | Functions |
+| --- | --- |
+| Access or update a field | [get](docs/operations/get.md), [set](docs/operations/set.md) |
+| Refer to existing variables | [tie](docs/operations/tie.md) |
+| Transform each element | [apply](docs/operations/apply.md) |
+| Pass all elements to one call | [forward](docs/operations/forward.md) |
+| Combine corresponding elements | [zip](docs/operations/zip.md), [zipwith](docs/operations/zipwith.md) |
+| Reduce a tuple or keep intermediate results | [foldl, foldr](docs/operations/fold.md), [scanl, scanr](docs/operations/scan.md) |
 
-## Contributing
+If you already use `std::tuple`, you can keep your existing interfaces and
+convert at the boundary with `from_std` and `to_std`. The closest equivalent
+to `std::apply(f, t)` is `st::forward(t, f)`. See the
+[migration guide](docs/interop.md) for differences in argument order and access.
 
-Contributions are welcome! Please submit issues or pull requests via the
-[GitHub repository](https://github.com/rodriados/supertuple). Ensure code follows
-C++17 standards and includes appropriate tests.
+## Further reading
+
+- [Documentation](docs/README.md) · [All operations](docs/operations/README.md) · [Examples](docs/examples.md)
+- [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

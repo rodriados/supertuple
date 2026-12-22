@@ -5,11 +5,8 @@
 Retrieve the last element of a tuple.
 
 ```cpp
-template <id_t ...I, typename ...T>
-decltype(auto) last(const detail::tuple_t<detail::id_sequence_t<0, I...>, T...>& t) noexcept;
-
-template <id_t ...I, typename ...T>
-decltype(auto) last(detail::tuple_t<detail::id_sequence_t<0, I...>, T...>&& t) noexcept;
+decltype(auto) last(const T& tuple) noexcept;
+decltype(auto) last(T&& tuple) noexcept;
 ```
 
 ## Category
@@ -25,7 +22,7 @@ List Operations
 ## Syntax
 
 ```cpp
-auto final = st::last(my_tuple);
+auto last = st::last(my_tuple);
 ```
 
 ## Return Type
@@ -35,21 +32,21 @@ A reference to the last element (const-qualified or move, depending on input).
 ## Behavior
 
 - **Returns:** Final element of the tuple (index N-1).
-- **Move Support:** If called on an rvalue tuple, returns an rvalue reference.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Move Support:** For an owned value in a mutable rvalue tuple, returns an rvalue reference.
 - **Requires:** Non-empty tuple.
 
 ## Use Cases
 
 - Accessing the last element in functional fold operations
 - Final element retrieval in tuple processing
-- Complement to `last` for symmetric first/last patterns
+- Complement to `head` for symmetric first/last patterns
 - Used internally by `scan` operations
 
 ## Example
 
 ```cpp
 #include <supertuple/api.h>
+#include <type_traits>
 
 namespace st = supertuple;
 
@@ -69,4 +66,3 @@ auto last_elem = st::last(tuple);      // 40
 - [init](init.md) — Get all elements except last
 - [head](head.md) — Get first element
 - [get](get.md) — Get element by index or type
-

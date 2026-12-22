@@ -5,17 +5,8 @@
 Combine two tuples element-wise into a tuple of pairs.
 
 ```cpp
-template <id_t ...I, id_t ...J, typename ...T, typename ...U>
-decltype(auto) zip(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    const detail::tuple_t<detail::id_sequence_t<J...>, U...>& u
-);
-
-template <id_t ...I, id_t ...J, typename ...T, typename ...U>
-decltype(auto) zip(
-    detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t,
-    detail::tuple_t<detail::id_sequence_t<J...>, U...>&& u
-);
+decltype(auto) zip(const T& first, const U& second);
+decltype(auto) zip(T&& first, U&& second);
 ```
 
 ## Category
@@ -40,12 +31,11 @@ A new tuple of `pair_t<T₀,U₀>, pair_t<T₁,U₁>, ...` with length equal to 
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying inputs.
+- **Creates New:** Returns a separate result. Rvalue inputs may be moved from.
 - **Pairing:** Element at index i from first tuple pairs with element at index i from second.
 - **Length:** Result size is `min(size_first, size_second)`.
-- **Move Support:** Elements are moved if inputs are rvalues.
+- **Move Support:** When both inputs are mutable rvalues, their owned elements can be moved.
 - **Pair Type:** Each element is `pair_t<T, U>` (specialized 2-element tuple).
-- **Compile-Time:** Fully `constexpr` evaluated.
 
 ## Use Cases
 

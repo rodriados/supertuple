@@ -5,23 +5,12 @@
 Iterate over tuple elements, applying a function for side effects.
 
 ```cpp
-template <typename F, typename ...A, id_t ...I, typename ...T>
-void foreach(
-    detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    F&& lambda, A&&... args
-);
-
-template <typename F, typename ...A, id_t ...I, typename ...T>
-void foreach(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    F&& lambda, A&&... args
-);
-
-template <typename F, typename ...A, id_t ...I, typename ...T>
-void rforeach(
-    detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    F&& lambda, A&&... args
-);
+void foreach(T& tuple, F&& lambda, A&&... args);
+void foreach(const T& tuple, F&& lambda, A&&... args);
+void foreach(T&& tuple, F&& lambda, A&&... args);
+void rforeach(T& tuple, F&& lambda, A&&... args);
+void rforeach(const T& tuple, F&& lambda, A&&... args);
+void rforeach(T&& tuple, F&& lambda, A&&... args);
 ```
 
 ## Category
@@ -61,10 +50,9 @@ Void. Function is called for side effects only.
 
 - **Forward Iteration:** `foreach` processes elements from first to last.
 - **Reverse Iteration:** `rforeach` processes elements from last to first.
-- **mutable Elements:** Non-const tuple references allow modifying elements in-place.
+- **Mutable elements:** Non-const tuple references allow modifying elements in-place.
 - **Extra Args:** Additional arguments passed to every function call.
 - **Perfect Forwarding:** Elements forwarded according to input tuple const/move qualification.
-- **Compile-Time:** Fully `constexpr` evaluated (for constexpr-compatible functions).
 
 ## Use Cases
 
@@ -82,38 +70,40 @@ Void. Function is called for side effects only.
 
 namespace st = supertuple;
 
-// Simple iteration with side effects
-auto data = st::tuple_t("hello", 42, 3.14);
+int main() {
+    // Simple iteration with side effects
+    auto data = st::tuple_t("hello", 42, 3.14);
 
-// Print each element
-st::foreach(data, [](auto elem) {
-    std::cout << elem << " ";
-});
-// Output: hello 42 3.14
+    // Print each element
+    st::foreach(data, [](auto elem) {
+        std::cout << elem << " ";
+    });
+    // Output: hello 42 3.14
 
-// Modify elements in place
-auto mutable_data = st::tuple_t(1, 2, 3);
-st::foreach(mutable_data, [](auto& elem) {
-    elem *= 2;
-});
-// mutable_data is now (2, 4, 6)
+    // Modify elements in place
+    auto mutable_data = st::tuple_t(1, 2, 3);
+    st::foreach(mutable_data, [](auto& elem) {
+        elem *= 2;
+    });
+    // mutable_data is now (2, 4, 6)
 
-// Reverse iteration
-auto values = st::tuple_t(1, 2, 3);
-st::rforeach(values, [](auto val) {
-    std::cout << val << " ";
-});
-// Output: 3 2 1
+    // Reverse iteration
+    auto values = st::tuple_t(1, 2, 3);
+    st::rforeach(values, [](auto val) {
+        std::cout << val << " ";
+    });
+    // Output: 3 2 1
 
-// With extra arguments
-st::foreach(
-    st::tuple_t(1, 2, 3),
-    [](auto val, int scale) {
-        std::cout << (val * scale) << " ";
-    },
-    10
-);
-// Output: 10 20 30
+    // With extra arguments
+    st::foreach(
+        st::tuple_t(1, 2, 3),
+        [](auto val, int scale) {
+            std::cout << (val * scale) << " ";
+        },
+        10
+    );
+    // Output: 10 20 30
+}
 ```
 
 ## Related Operations

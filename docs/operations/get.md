@@ -5,12 +5,15 @@
 Retrieve a tuple element by index or by unique type.
 
 ```cpp
-template <id_t I, typename T>
-decltype(auto) get(detail::node_t<I, T>& node) noexcept;
-
-template <typename T, id_t I>
-decltype(auto) get(detail::node_t<I, T>& node) noexcept;
+decltype(auto) get<I>(T& tuple) noexcept;
+decltype(auto) get<I>(const T& tuple) noexcept;
+decltype(auto) get<I>(T&& tuple) noexcept;
+decltype(auto) get<E>(T& tuple) noexcept;
+decltype(auto) get<E>(const T& tuple) noexcept;
+decltype(auto) get<E>(T&& tuple) noexcept;
 ```
+
+Use `I` for a zero-based index or `E` for a type that occurs exactly once.
 
 ## Category
 
@@ -28,7 +31,7 @@ Access Operations
 // Get by index (0-based)
 auto value = st::get<0>(my_tuple);
 
-// Get by type (only works if type T is unique in tuple)
+// Get by type (only works if the requested type is unique in tuple)
 auto value = st::get<int>(my_tuple);
 ```
 
@@ -40,8 +43,7 @@ A reference to the element (const-qualified or move, depending on tuple referenc
 
 - **By Index:** Returns the element at position `I` (0-indexed).
 - **By Type:** Returns the element of type `T` if exactly one element of that type exists in the tuple.
-- **Const/Move Safety:** When called on a const tuple, returns const reference. When called on an rvalue tuple (`&&`), returns an rvalue reference, enabling move semantics.
-- **Compile-Time:** All operations are `constexpr`, evaluated at compile time.
+- **Const/Move Safety:** For owned values, const lvalues yield const references and mutable rvalues yield rvalue references. See [reference elements](../tuples.md#ownership-and-references).
 
 ## Use Cases
 
@@ -54,6 +56,8 @@ A reference to the element (const-qualified or move, depending on tuple referenc
 
 ```cpp
 #include <supertuple/api.h>
+#include <utility>
+#include <string>
 
 namespace st = supertuple;
 
@@ -78,4 +82,3 @@ int value = st::get<0>(std::move(moved_tuple));  // Moves element
 - [set](set.md) — Modify an element in a tuple
 - [head](head.md) — Get first element (equivalent to `get<0>`)
 - [last](last.md) — Get last element
-

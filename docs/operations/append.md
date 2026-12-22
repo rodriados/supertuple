@@ -5,11 +5,8 @@
 Create a new tuple with an element added to the end.
 
 ```cpp
-template <typename E, id_t ...I, typename ...T>
-decltype(auto) append(const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t, E&& element);
-
-template <typename E, id_t ...I, typename ...T>
-decltype(auto) append(detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t, E&& element);
+decltype(auto) append(const T& tuple, E&& element);
+decltype(auto) append(T&& tuple, E&& element);
 ```
 
 ## Category
@@ -18,7 +15,7 @@ List Operations
 
 ## Description
 
-`append` creates a new tuple by adding an element to the end of an existing tuple. The original tuple is unchanged, following functional programming immutability principles. The return type becomes `tuple_t<T..., E>`.
+`append` creates a new tuple by adding an element to the end of an existing tuple. The return type becomes `tuple_t<T..., E>`.
 
 **Haskell equivalent:** `(++) :: [a] -> [a] -> [a]` or `snoc`
 
@@ -34,11 +31,10 @@ A new tuple of type `tuple_t<original_elements..., E>`.
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying the input.
+- **Creates New:** Copies owned elements from lvalues and can move them from rvalues.
 - **Type Extension:** Type contains all original elements plus the new element type.
 - **Element Addition:** New element becomes the last element (index N).
-- **Perfect Forwarding:** Element is moved if rvalue, copied if lvalue.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Ownership:** An added lvalue becomes a [reference element](../tuples.md#ownership-and-references). An rvalue can be moved into the result.
 
 ## Use Cases
 
@@ -51,6 +47,7 @@ A new tuple of type `tuple_t<original_elements..., E>`.
 
 ```cpp
 #include <supertuple/api.h>
+#include <string>
 
 namespace st = supertuple;
 
@@ -58,7 +55,7 @@ namespace st = supertuple;
 auto tuple = st::tuple_t(1, 2.0);  // (int, double)
 
 // Append an element
-auto extended = st::append(tuple, "hello");  // (int, double, const char*)
+auto extended = st::append(tuple, std::string("hello"));  // (int, double, std::string)
 static_assert(decltype(extended)::count == 3);
 
 // Chain appends
