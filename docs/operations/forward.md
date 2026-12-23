@@ -5,17 +5,8 @@
 Forward all tuple elements as function parameters.
 
 ```cpp
-template <typename F, id_t ...I, typename ...T>
-decltype(auto) forward(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    F&& lambda
-);
-
-template <typename F, id_t ...I, typename ...T>
-decltype(auto) forward(
-    detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t,
-    F&& lambda
-);
+decltype(auto) forward(const T& tuple, F&& lambda);
+decltype(auto) forward(T&& tuple, F&& lambda);
 ```
 
 ## Category
@@ -31,9 +22,7 @@ Iteration Operations
 ## Syntax
 
 ```cpp
-auto result = st::forward(my_tuple, [](int a, double b, std::string c) {
-    return process(a, b, c);
-});
+auto result = st::forward(my_tuple, callable);
 ```
 
 ## Return Type
@@ -46,8 +35,7 @@ The return value of the function called with unpacked elements.
 - **Type Safety:** Function parameter types must match tuple element types.
 - **Move Support:** If tuple is rvalue, elements are forwarded as rvalues.
 - **Functionality:** Enables calling fixed-parameter functions with tuple data.
-- **Perfect Forwarding:** Preserves const/move semantics during unpacking.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Lvalue input:** Owned elements are passed as const references. See [migrating from `std::tuple`](../interop.md).
 
 ## Use Cases
 
@@ -61,6 +49,8 @@ The return value of the function called with unpacked elements.
 
 ```cpp
 #include <supertuple/api.h>
+#include <utility>
+#include <string>
 #include <iostream>
 
 namespace st = supertuple;
@@ -91,7 +81,7 @@ auto product = st::forward(tuple, multiply);  // Result: 50
 // With move semantics
 auto data = st::tuple_t(std::string("hello"), std::string("world"));
 auto concat = [](std::string a, std::string b) { return a + " " + b; };
-auto result = st::forward(std::move(data), concat);
+auto greeting = st::forward(std::move(data), concat);
 // Result: "hello world"
 ```
 
@@ -100,4 +90,3 @@ auto result = st::forward(std::move(data), concat);
 - [foreach](foreach.md) — Iterate for side effects
 - [apply](apply.md) — Transform elements without unpacking
 - [fold](fold.md) — Reduce with function application
-

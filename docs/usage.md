@@ -4,10 +4,14 @@ SuperTuple provides a functional programming approach to working with tuples in 
 
 **For more information:**
 - [Tuple Types Guide](tuples.md) — Deep dive on `tuple_t`, `ntuple_t`, `pair_t`
-- [Operations Reference](operations/README.md) — Detailed documentation for all 21 operations
+- [Operations Reference](operations/README.md) — Detailed documentation for each operation
 - [Examples](examples.md) — Real-world usage scenarios
 
 ## Basic Concepts
+
+Each snippet is independent. For the shorter examples, include
+`<supertuple/api.h>`, `<cmath>`, `<iostream>` and `<utility>`, declare
+`namespace st = supertuple;` and put the statements inside `main`.
 
 ### Tuple Creation
 
@@ -32,7 +36,8 @@ auto first = st::get<0>(tuple);   // 10
 auto second = st::get<1>(tuple);  // 20
 
 // Get by type (only works if type T is unique in the tuple)
-auto value = st::get<int>(tuple);  // Ambiguous if multiple ints!
+auto mixed = st::tuple_t(42, 3.5, true);
+auto value = st::get<int>(mixed);  // 42
 
 // Structured bindings (C++17) — recommended way
 auto [a, b, c] = tuple;
@@ -72,8 +77,9 @@ auto foldl = st::foldl(numbers, add, 1);    // 1 + 2 + 3 + 2 = 8
 auto scanl = st::scanl(numbers, add, 1);    // tuple_t(1, 3, 6, 8)
 
 // Right fold without initial value
-auto foldr = st::foldr(numbers, std::pow);  // (2 ^ (3 ^ 2)) = 512
-auto scanr = st::scanr(numbers, std::pow);  // tuple_t(512, 9, 2)
+auto power = [](auto x, auto y) { return std::pow(x, y); };
+auto foldr = st::foldr(numbers, power);  // (2 ^ (3 ^ 2)) = 512
+auto scanr = st::scanr(numbers, power);  // tuple_t(512, 9, 2)
 ```
 
 **See also:** [fold](operations/fold.md), [scan](operations/scan.md)
@@ -169,9 +175,9 @@ st::rforeach(tuple, print); // Prints: 4 3 2 1
 
 For advanced examples, please check [examples](examples.md).
 
-## Performance Notes
+## Performance notes
 
-- Most operations are `constexpr` and can be evaluated at compile-time
-- Tuples have zero runtime overhead compared to structs with equivalent members
-- Operations create new tuples rather than modifying existing ones
-- The library leverages template metaprogramming for efficiency
+Many operations support constant evaluation. Use `static_assert` to check
+compile-time results. For runtime data, account for element copies and moves
+when creating new tuples. See [ownership](tuples.md#ownership-and-references)
+and the [performance guide](performance.md).

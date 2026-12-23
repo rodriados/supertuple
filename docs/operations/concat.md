@@ -2,14 +2,11 @@
 
 ## Definition
 
-Combine two tuples into a single tuple.
+Combine any number of tuples into one tuple.
 
 ```cpp
-template <id_t ...I, id_t ...J, typename ...T, typename ...U>
-decltype(auto) concat(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    detail::tuple_t<detail::id_sequence_t<J...>, U...>&& u
-);
+constexpr decltype(auto) concat();
+constexpr decltype(auto) concat(T&& first, Z&&... rest);
 ```
 
 ## Category
@@ -34,11 +31,10 @@ A new tuple of type `tuple_t<all_first_elements..., all_second_elements...>`.
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying inputs.
+- **Creates New:** Returns a separate result. Rvalue inputs may be moved from.
 - **Order:** Elements from first tuple precede second tuple elements.
-- **Variadic:** Works with tuples of any size and element types.
-- **Move Support:** Second tuple can be moved to enable efficient element forwarding.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Variadic:** Accepts multiple tuples in order. Calling `concat()` returns an empty tuple.
+- **Move Support:** Any rvalue input can contribute moved elements.
 
 ## Use Cases
 
@@ -51,6 +47,7 @@ A new tuple of type `tuple_t<all_first_elements..., all_second_elements...>`.
 
 ```cpp
 #include <supertuple/api.h>
+#include <utility>
 
 namespace st = supertuple;
 

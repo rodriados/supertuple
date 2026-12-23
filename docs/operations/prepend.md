@@ -5,11 +5,8 @@
 Create a new tuple with an element added to the beginning.
 
 ```cpp
-template <typename E, id_t ...I, typename ...T>
-decltype(auto) prepend(const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t, E&& element);
-
-template <typename E, id_t ...I, typename ...T>
-decltype(auto) prepend(detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t, E&& element);
+decltype(auto) prepend(const T& tuple, E&& element);
+decltype(auto) prepend(T&& tuple, E&& element);
 ```
 
 ## Category
@@ -20,7 +17,7 @@ List Operations
 
 `prepend` creates a new tuple by adding an element to the beginning of an existing tuple, shifting all existing elements' indices up by one. The return type becomes `tuple_t<E, T...>`.
 
-**Haskell equivalent:** `(:) :: a -> [a] -> [a]` or cons
+**Haskell equivalent:** `(:) :: a -> [a] -> [a]` or `cons`
 
 ## Syntax
 
@@ -34,11 +31,10 @@ A new tuple of type `tuple_t<E, original_elements...>`.
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying the input.
+- **Creates New:** Copies owned elements from lvalues and can move them from rvalues.
 - **Type Extension:** New element type becomes first; original elements follow.
 - **Index Shift:** Original elements' indices increase by 1.
-- **Perfect Forwarding:** Element is moved if rvalue, copied if lvalue.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Ownership:** An added lvalue becomes a [reference element](../tuples.md#ownership-and-references). An rvalue can be moved into the result.
 
 ## Use Cases
 
@@ -51,6 +47,7 @@ A new tuple of type `tuple_t<E, original_elements...>`.
 
 ```cpp
 #include <supertuple/api.h>
+#include <string>
 
 namespace st = supertuple;
 
@@ -76,4 +73,3 @@ auto moved = st::prepend(st::tuple_t(std::string("tail")), std::string("head"));
 - [append](append.md) — Add element to end
 - [concat](concat.md) — Combine two tuples
 - [tail](tail.md) — Remove first element
-

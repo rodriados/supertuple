@@ -5,19 +5,10 @@
 Perform left-scan or right-scan reduction over a tuple, returning intermediate steps.
 
 ```cpp
-template <typename F, typename B, id_t ...I, typename ...T>
-decltype(auto) scanl(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    F&& lambda, B&& base
-);
-
-template <typename F, id_t ...I, typename ...T>
-decltype(auto) scanl(
-    const detail::tuple_t<detail::id_sequence_t<0, I...>, T...>& t,
-    F&& lambda
-);
-
-// Similar signatures for scanr (right-scan)
+decltype(auto) scanl(const T& tuple, F&& lambda);
+decltype(auto) scanl(const T& tuple, F&& lambda, B&& base);
+decltype(auto) scanr(const T& tuple, F&& lambda);
+decltype(auto) scanr(const T& tuple, F&& lambda, B&& base);
 ```
 
 ## Category
@@ -34,13 +25,13 @@ Folding/Reduction Operations
 
 ```cpp
 // Left-scan with base
-auto result = st::scanl(my_tuple, [](auto acc, auto x) { return acc + x; }, 0);
+auto seeded = st::scanl(my_tuple, [](auto acc, auto x) { return acc + x; }, 0);
 
 // Left-scan without base
-auto result = st::scanl(my_tuple, [](auto a, auto b) { return a + b; });
+auto unseeded = st::scanl(my_tuple, [](auto a, auto b) { return a + b; });
 
 // Right-scan
-auto result = st::scanr(my_tuple, [](auto a, auto b) { return a + b; });
+auto right = st::scanr(my_tuple, [](auto a, auto b) { return a + b; });
 ```
 
 ## Return Type
@@ -49,11 +40,10 @@ A tuple containing all intermediate accumulator values, one more element than in
 
 ## Behavior
 
-- **With Base:** Returns tuple: `(base, f(base, x₀), f(f(base, x₀), x₁), ...)`.
-- **Without Base:** Returns tuple: `(x₀, f(x₀, x₁), f(f(x₀, x₁), x₂), ...)`.
+- **With Base:** `scanl` starts with the base. `scanr` ends with the base.
+- **Without Base:** `scanl` starts with the first element. `scanr` ends with the last. Both require a nonempty tuple.
 - **Length:** Result has N+1 elements (with base) or N elements (without base).
 - **Intermediate Values:** All accumulator states are preserved in result tuple.
-- **Compile-Time:** Fully `constexpr` evaluated.
 
 ## Use Cases
 
@@ -96,7 +86,7 @@ auto suffixes = st::scanr(
     st::tuple_t(1, 2, 3),
     [](auto x, auto acc) { return x + acc; },
     0
-);  // Shows sums from right to left
+);  // Result: (6, 5, 3, 0)
 ```
 
 ## Related Operations

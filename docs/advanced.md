@@ -1,6 +1,7 @@
 # Advanced Topics
 
-Deep dives into specialized techniques and advanced usage patterns for SuperTuple.
+Short examples assume `<supertuple/api.h>`, `<string>`, `<utility>`,
+`<vector>` and `namespace st = supertuple;`.
 
 ## Table of Contents
 
@@ -15,7 +16,8 @@ Deep dives into specialized techniques and advanced usage patterns for SuperTupl
 
 ## Compile-Time Computing
 
-All SuperTuple operations are marked `constexpr`, enabling computation at compile time.
+Many operations support constant evaluation. The mutating `set` and ordered
+iteration functions `foreach` and `rforeach` are runtime operations.
 
 ### Static Computation Example
 
@@ -40,38 +42,12 @@ constexpr auto compute() {
 static_assert(compute() == 15);  // Verified at compile time
 ```
 
-### Advantages
+### C++17 limitations
 
-- **Zero Runtime Cost:** Computations evaluated during compilation
-- **Verification:** Compile-time assertions verify algorithm correctness
-- **Optimization:** Compiler sees full computation, applies aggressive optimizations
-- **Reproducibility:** Results are deterministic, independent of runtime environment
-
-### Constexpr Limitations
-
-Not all C++ features are constexpr-compatible:
-
-```cpp
-// These work in constexpr context:
-std::min, std::max, std::abs, arithmetic operations
-
-// These DON'T work in constexpr context:
-std::sqrt, std::pow, std::sin (most <cmath> functions)
-std::cout, I/O operations, platform-specific code
-
-// Workaround: Use if constexpr or conditional compilation
-constexpr auto safe_sqrt(double x) {
-    if constexpr (is_constant_evaluated()) {
-        // Constexpr version
-        return x;  // Or Newton's method implementation
-    } else {
-        // Runtime version
-        return std::sqrt(x);
-    }
-}
-```
-
----
+All steps of a constant expression must support constant evaluation, including
+the callable. For a vector length, compute the squared length at compile time
+and call `std::sqrt` at runtime. C++17 does not require `std::sqrt` or
+`std::pow` to be `constexpr`.
 
 ## Type-Safe Guarantees
 
@@ -111,7 +87,7 @@ auto y = st::get<1>(multi);
 
 ### Move Semantics & Perfect Forwarding
 
-All operations use perfect forwarding for optimal efficiency:
+Moving the input to `append` lets the result take ownership of its elements.
 
 ```cpp
 auto expensive = st::tuple_t(std::string("large"), std::vector<int>{1,2,3});
@@ -128,18 +104,20 @@ auto copied = st::append(original, 42);  // Copies into new tuple
 
 ## CUDA Support
 
-SuperTuple works in CUDA device code through `CUDA_CONSTEXPR` macros.
+`SUPERTUPLE_CUDA_CONSTEXPR` marks functions for host and device use under
+NVCC. Device code also requires device-compatible element types and callables.
+Compile the following kernel examples with NVCC.
 
 ### Basic CUDA Usage
 
-```cpp
+```cuda
 #include <supertuple/api.h>
 
 namespace st = supertuple;
 
 // Device-side computation
 __global__ void kernel(double* result) {
-    if (threadIdx.x == 0) {
+    if (blockIdx.x == 0 && threadIdx.x == 0) {
         // Tuple operations work in device code
         auto point = st::ntuple_t<double, 3>(1.0, 2.0, 3.0);
 
@@ -156,17 +134,13 @@ __global__ void kernel(double* result) {
 }
 ```
 
-### Considerations
+### Pairwise products
 
-- **Memory:** Tuples are value types; stack allocation in kernel functions
-- **Shared Memory:** Can be used in shared memory for inter-thread communication
-- **Global Memory:** Can store tuples in global memory with appropriate indirection
-- **Vectorization:** NVIDIA compilers optimize tuple access similar to arrays
+Each thread writes one product. A dot product also needs a reduction over
+the output array.
 
-### Example: Parallel Dot Product
-
-```cpp
-__global__ void dot_product(
+```cuda
+__global__ void products(
     const double* x, const double* y,
     int size, double* result
 ) {
@@ -193,291 +167,69 @@ __global__ void dot_product(
 
 ## Custom Functors
 
-Guidelines for writing functors to use with tuple operations.
-
-### Functor Signature for apply
-
-```cpp
-// For apply: takes one element, returns transformed element
-struct DoubleIt {
-    constexpr int operator()(int x) const {
-        return x * 2;
-    }
-};
-
-auto doubled = st::apply(tuple, DoubleIt{});
-
-// With lambda (simpler)
-auto doubled = st::apply(tuple, [](auto x) { return x * 2; });
-
-// With extra arguments
-auto scaled = st::apply(
-    tuple,
-    [](auto x, double factor) { return x * factor; },
-    2.5
-);
-```
-
-### Functor Signature for fold/foldr
-
-```cpp
-// For fold: takes accumulator and element, returns new accumulator
-struct Sum {
-    constexpr auto operator()(auto acc, auto x) const {
-        return acc + x;
-    }
-};
-
-auto total = st::foldl(tuple, Sum{}, 0);
-
-// With lambda
-auto product = st::foldl(
-    tuple,
-    [](auto acc, auto x) { return acc * x; },
-    1
-);
-```
-
-### Functor Signature for zipwith
-
-```cpp
-// For zipwith: takes two paired elements, returns combined
-struct Add {
-    constexpr auto operator()(auto a, auto b) const {
-        return a + b;
-    }
-};
-
-auto sums = st::zipwith(a, b, Add{});
-
-// With lambda
-auto combined = st::zipwith(
-    a, b,
-    [](auto x, auto y) { return x + y; }
-);
-```
-
-### Generic Functors (Template Operator)
-
-```cpp
-// Works with any types that support the operation
-struct GenericOperation {
-    template <typename A, typename B>
-    constexpr auto operator()(A a, B b) const {
-        return a + b;  // Works for int, double, string, etc.
-    }
-};
-
-auto result = st::foldl(tuple, GenericOperation{}, 0);
-```
-
-### Const Correctness
-
-Functors should be const for use in constexpr contexts:
-
-```cpp
-// ✓ Const operator - works with constexpr
-struct ConstFunctor {
-    constexpr int operator()(int x) const { return x * 2; }
-};
-
-constexpr auto doubled = st::apply(tuple, ConstFunctor{});
-
-// ✗ Non-const operator - won't work with constexpr
-struct NonConstFunctor {
-    int operator()(int x) { return x * 2; }  // Not const!
-};
-
-// constexpr auto doubled = st::apply(tuple, NonConstFunctor{});  // Error
-```
-
----
-
-## Composition Patterns
-
-### Sequential Composition
-
-Combine multiple operations to build complex algorithms:
-
-```cpp
-auto data = st::tuple_t(1, 2, 3, 4, 5);
-
-// Pattern: transform → reduce
-auto sum_of_squares = st::foldl(
-    st::apply(data, [](auto x) { return x * x; }),
-    [](auto acc, auto x) { return acc + x; },
-    0
-);  // (1 + 4 + 9 + 16 + 25) = 55
-
-// Pattern: zip → transform → fold
-auto a = st::tuple_t(1, 2, 3);
-auto b = st::tuple_t(4, 5, 6);
-
-auto dot_product = st::foldl(
-    st::zipwith(
-        a, b,
-        [](auto x, auto y) { return x * y; }
-    ),
-    [](auto acc, auto prod) { return acc + prod; },
-    0
-);  // (1*4 + 2*5 + 3*6) = 32
-
-// Pattern: scan → select → fold
-auto cumsum = st::scanl(data, [](auto acc, auto x) { return acc + x; }, 0);
-auto last_three = st::select(cumsum, std::index_sequence<2, 3, 4>{});
-```
-
-### Geometry Example
-
-```cpp
-// Compute vector magnitude
-template <size_t D>
-constexpr double magnitude(const st::ntuple_t<double, D>& v) {
-    return std::sqrt(
-        st::foldl(
-            st::apply(v, [](auto x) { return x * x; }),
-            [](auto acc, auto x) { return acc + x; },
-            0.0
-        )
-    );
-}
-
-// Compute distance between points
-template <size_t D>
-constexpr double distance(
-    const st::ntuple_t<double, D>& a,
-    const st::ntuple_t<double, D>& b
-) {
-    return std::sqrt(
-        st::foldl(
-            st::zipwith(
-                a, b,
-                [](auto x, auto y) { return (y - x) * (y - x); }
-            ),
-            [](auto acc, auto x) { return acc + x; },
-            0.0
-        )
-    );
-}
-```
-
----
-
-## Template Metaprogramming
-
-### Compile-Time Tuple Introspection
+A templated call operator lets a single functor accept different pairs of
+element types. In C++17, declare the template parameters explicitly or
+use a generic lambda.
 
 ```cpp
 #include <supertuple/api.h>
 
-// Get tuple size
-template <typename T>
-void process(const T& tuple) {
-    constexpr size_t n = std::tuple_size_v<T>;
-    process_impl(tuple, std::make_index_sequence<n>{});
-}
-
-// Helper to process with indices
-template <typename T, size_t ...I>
-void process_impl(const T& tuple, std::index_sequence<I...>) {
-    // Process each element
-    (process_element(st::get<I>(tuple)), ...);  // C++17 fold expression
-}
-```
-
-### Conditional Type Operations
-
-```cpp
-// Apply different operations based on type
-template <typename T>
-auto transform_element(const T& elem) {
-    if constexpr (std::is_integral_v<T>) {
-        return elem * 2;
-    } else if constexpr (std::is_floating_point_v<T>) {
-        return elem / 2.0;
-    } else {
-        return elem;  // Other types unchanged
+struct Add {
+    template <typename A, typename B>
+    constexpr auto operator()(A a, B b) const {
+        return a + b;
     }
-}
-
-auto mixed = st::tuple_t(1, 2.5, "text");
-auto transformed = st::apply(mixed, transform_element<decltype(?)>);  // Won't work directly
-```
-
-### Type Transformation Metafunctions
-
-```cpp
-// Metafunction to get tuple element types
-template <typename Tuple>
-struct tuple_element_types;
-
-template <typename ...T>
-struct tuple_element_types<st::tuple_t<T...>> {
-    using types = std::tuple<T...>;
 };
 
-// Usage in templates
-template <typename Tuple>
-void generic_processor(const Tuple& t) {
-    using element_types = typename tuple_element_types<Tuple>::types;
-    // Can now use element_types for generic processing
+constexpr auto values = supertuple::tuple_t(1, 2.5, 3);
+static_assert(supertuple::foldl(values, Add{}, 0) == 6.5);
+```
+
+## Composition Patterns
+
+A dot product multiplies corresponding entries, then sums the products.
+Here the shared dimension `N` prevents accidental truncation when the input
+lengths differ. In general, `zipwith` stops at the shorter input.
+
+```cpp
+#include <supertuple/api.h>
+#include <cstddef>
+
+namespace st = supertuple;
+
+template <std::size_t N>
+constexpr double dot(const st::ntuple_t<double, N>& a,
+                     const st::ntuple_t<double, N>& b) {
+    auto products = st::zipwith(a, b, [](double x, double y) { return x * y; });
+    return st::foldl(products, [](double acc, double x) { return acc + x; }, 0.0);
 }
+
+constexpr auto a = st::ntuple_t(1.0, 2.0, 3.0);
+constexpr auto b = st::ntuple_t(4.0, 5.0, 6.0);
+static_assert(dot(a, b) == 32.0);
 ```
 
----
+## Template Metaprogramming
 
-## Performance Best Practices
-
-### Move Semantics
+`apply` instantiates a generic lambda separately for each argument type.
+Use `if constexpr` to select the transformation at compile time.
 
 ```cpp
-// Good: Pass by rvalue when you won't reuse
-auto result = st::append(std::move(tuple), element);
+#include <supertuple/api.h>
+#include <type_traits>
 
-// Less efficient: Copies by default
-auto another = st::append(tuple, element);
+namespace st = supertuple;
 
-// Very good: Chain operations with moves
-auto final = st::foldl(
-    st::apply(std::move(data), transform),
-    reduce_fn,
-    initial
-);
+constexpr auto mixed = st::tuple_t(2, 2.5, true);
+constexpr auto result = st::apply(mixed, [](auto x) {
+    if constexpr (std::is_floating_point_v<decltype(x)>) {
+        return x * 2;
+    } else {
+        return x;
+    }
+});
+static_assert(result == st::tuple_t(2, 5.0, true));
 ```
 
-### Avoid Unnecessary Copies
-
-```cpp
-// Inefficient: Multiple intermediate tuples
-auto t1 = st::apply(data, fn1);
-auto t2 = st::apply(t1, fn2);
-auto result = st::foldl(t2, fn3, init);
-
-// Better: Direct composition where possible
-auto result = st::foldl(
-    st::apply(
-        st::apply(data, fn1),
-        fn2
-    ),
-    fn3,
-    init
-);
-```
-
-### Compile-Time Optimization
-
-```cpp
-// Compiler can optimize full computation
-constexpr auto static_result = compute_everything();
-
-// Instead of runtime computation
-auto runtime_result = compute_at_runtime();
-```
-
----
-
-## See Also
-
-- [Tuple Types](tuples.md) — Understanding tuple types
-- [Performance Guide](performance.md) — Optimization strategies
-- [Operations Reference](operations/README.md) — Detailed operation docs
+See [tuple traits](tuples.md#compile-time-introspection), the
+[examples](examples.md) and the [performance guide](performance.md).

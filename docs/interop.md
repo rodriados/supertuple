@@ -1,16 +1,38 @@
-# Interoperability Guide
+# Migrating from `std::tuple`
 
-SuperTuple integrates seamlessly with standard C++ utilities and third-party libraries. This guide covers converting between SuperTuple and standard C++ tuples, and integration patterns.
+Keep `std::tuple` at an existing API boundary and convert only where you
+need SuperTuple operations. Short examples use `<supertuple/api.h>`, `<tuple>` and `namespace st = supertuple;`.
 
-## Table of Contents
+| Standard C++ | SuperTuple | Usage |
+| --- | --- | --- |
+| `std::tuple` | `st::tuple_t` | Heterogeneous values and structured bindings |
+| `std::pair` | `st::pair_t` | Use `get<0>` and `get<1>` for field access |
+| `std::get<I>(t)` | `st::get<I>(t)` | Both also support a unique type |
+| `std::tie(x, y)` | `st::tie(x, y)` | Both bind references. SuperTuple also unpacks a single C array. |
+| `std::tuple_cat(a, b)` | `st::concat(a, b)` | Join the elements in order |
+| `std::apply(f, t)` | `st::forward(t, f)` | One call with unpacked arguments |
 
-1. [Converting to std::tuple](#converting-to-stdtuple)
-2. [Converting from std::tuple](#converting-from-stdtuple)
-3. [Integration Patterns](#integration-patterns)
-4. [Common Scenarios](#common-scenarios)
-5. [Performance Considerations](#performance-considerations)
+## Mapping versus unpacking
 
----
+`st::apply` calls a function once per element. `st::forward` calls it once
+for the entire tuple. For owned elements of an lvalue, `forward` passes
+const references. Use `foreach` for in-place edits.
+
+```cpp
+#include <supertuple/api.h>
+#include <tuple>
+
+namespace st = supertuple;
+
+int main() {
+    constexpr auto source = std::tuple(3, 4);
+    constexpr auto t = st::from_std(source);
+    constexpr auto squares = st::apply(t, [](int x) { return x * x; });
+    constexpr auto add = [](int a, int b) { return a + b; };
+    static_assert(st::forward(squares, add) == 25);
+    static_assert(std::apply(add, st::to_std(squares)) == 25);
+}
+```
 
 ## Converting to std::tuple
 
@@ -37,6 +59,7 @@ constexpr decltype(auto) to_std(tuple_t<T...>&& t);
 ```cpp
 #include <supertuple/api.h>
 #include <iostream>
+#include <string>
 
 namespace st = supertuple;
 
@@ -100,6 +123,7 @@ constexpr decltype(auto) from_std(std::tuple<T...>&& t);
 
 ```cpp
 #include <supertuple/api.h>
+#include <string>
 
 namespace st = supertuple;
 
@@ -150,142 +174,31 @@ auto super = st::from_std(std::tuple(1, 2, 3, 4));
 
 ---
 
-## Integration Patterns
+## Type preservation and cost
 
-### Pattern 1: Round-Trip Conversion
+Conversions construct a new tuple with the original declared element types.
+Owned values can be copied from lvalues or moved from rvalues. Copying a
+`std::string` can allocate. If an API accepts unpacked arguments, consider
+`forward` to avoid building a second tuple.
 
-Convert between formats for different APIs:
-
-```cpp
-// Start with SuperTuple operations
-auto result = st::apply(input, [](auto x) { return x * 2; });
-
-// Convert to std::tuple for external library
-auto std_result = st::to_std(result);
-external_api_function(std_result);
-
-// Convert result back if needed
-auto final = st::from_std(std_result);
-```
-
-### Pattern 2: Mixed Operations
-
-Combine SuperTuple and standard library operations:
+Reference elements remain references, so the original objects must outlive
+their use through either tuple.
 
 ```cpp
-auto super = st::tuple_t(1, 2, 3, 4, 5);
-auto add = [](auto x, auto y) { return x + y; };
+#include <supertuple/api.h>
+#include <cassert>
+#include <tuple>
+#include <type_traits>
 
-// SuperTuple fold
-auto sum = st::foldl(super, add, 0);
-
-// Standard library on converted tuple
-auto std_tuple = st::to_std(st::apply(super, [](auto x) { return x * 2; }));
-auto product = std::apply([](auto... args) {
-    return (args * ... * 1);
-}, std_tuple);
+int main() {
+    int count = 3;
+    auto refs = supertuple::from_std(std::tie(count));
+    auto result = supertuple::to_std(refs);
+    static_assert(std::is_same_v<decltype(result), std::tuple<int&>>);
+    std::get<0>(result) = 4;
+    assert(count == 4);
+}
 ```
 
-### Pattern 3: Gradual Migration
-
-Migrate code incrementally from `std::tuple` to SuperTuple:
-
-```cpp
-// Legacy code using std::tuple
-std::tuple<int, double> legacy_data = get_legacy_data();
-
-// Convert for new SuperTuple-based functionality
-auto modern = st::from_std(legacy_data);
-
-// Apply new operations
-auto processed = st::apply(modern, transform_function);
-
-// Convert back for legacy code if needed
-auto legacy_result = st::to_std(processed);
-```
-
-### Pattern 4: Composition
-
-Combine multiple tuples with type preservation:
-
-```cpp
-auto a = st::tuple_t(1, 2);
-auto b = std::tuple(3.0, 4.0);
-
-// Convert and combine
-auto combined = st::concat(a, st::from_std(b));
-// type: tuple_t<int, int, double, double>
-
-// Process combined result
-auto result = st::apply(combined, [](auto x) { return (double) x; });
-```
-
----
-
-## Performance Considerations
-
-### Zero-Cost Conversions
-
-Both `to_std` and `from_std` are marked `constexpr` and compile to equivalent code:
-
-```cpp
-// These two are equivalent at runtime (after optimization)
-auto a = st::to_std(st::tuple_t(1, 2, 3));
-auto b = std::tuple(1, 2, 3);  // Compiles to identical machine code
-```
-
-### When Conversion is Free
-
-- **Conversions compile away** when optimizations are enabled
-- **No dynamic allocations** — both tuple types are fixed-size, stack-allocated
-- **Perfect forwarding** ensures move semantics work efficiently
-- **No temporary copies** with modern compiler optimizations
-
-### Best Practices
-
-1. **Use `const` references** when passing to functions that don't modify:
-   ```cpp
-   auto std_tuple = st::to_std(super);  // Converted tuple
-   func(std_tuple);  // Passed by value (small, optimized)
-   ```
-
-2. **Use rvalue references** for temporary conversions:
-   ```cpp
-   process(st::to_std(st::apply(data, transform)));  // Efficient
-   ```
-
-3. **Avoid unnecessary conversions** in tight loops:
-   ```cpp
-   // Do this once
-   auto std_data = st::to_std(data);
-
-   // Use many times
-   for (int i = 0; i < 1000; ++i) {
-       use(std_data);
-   }
-   ```
-
----
-
-## Type Preservation
-
-Conversions preserve element types exactly:
-
-```cpp
-auto super = st::tuple_t(44LL, 3.14f, std::string("text"));
-auto std_tuple = st::to_std(super);
-
-// Types are preserved:
-// std_tuple type: std::tuple<long long, float, std::string>
-std::cout << typeid(std::get<0>(std_tuple)).name() << "\n";  // long long
-std::cout << typeid(std::get<1>(std_tuple)).name() << "\n";  // float
-std::cout << typeid(std::get<2>(std_tuple)).name() << "\n";  // std::string
-```
-
----
-
-## See Also
-
-- **[Tuple Types Guide](tuples.md)** — Understanding tuple type selection
-- **[API Reference](api.md)** — Complete API documentation
-- **[Usage Guide](usage.md)** — Getting started with SuperTuple
+See [ownership and references](tuples.md#ownership-and-references) and
+[performance](performance.md).

@@ -9,6 +9,8 @@ to the project.
 
 - C++17 compatible compiler (GCC 7+, Clang 5+, MSVC 2017+)
 - CMake 3.24+
+- Python 3.9+ for packing the single header
+- Git and network access for the initial Catch2 download
 
 ### Building from Source
 
@@ -21,7 +23,7 @@ cd supertuple
 mkdir build && cd build
 
 # Configure with CMake
-cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake .. -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 
 # Build
 make
@@ -32,16 +34,14 @@ ctest
 
 ### Development Build
 
-For development with additional checks:
+To switch to a debug build, run this from the build directory.
 
 ```bash
-cmake .. -DCMAKE_BUILD_TYPE=Debug -DSUPERTUPLE_DEVELOPMENT_BUILD=ON
+cmake .. -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
 ```
 
-This enables:
-- Test building
-- Warning-as-errors
-- Additional compiler warnings
+`BUILD_TESTING=ON` enables tests in both Release and Debug builds. By default,
+test builds also enable additional warnings and treat warnings as errors.
 
 ## Code Style
 
@@ -92,17 +92,17 @@ Tests use [Catch2](https://github.com/catchorg/Catch2) framework. Add tests in t
 
 namespace st = supertuple;
 
-TEST_CASE("my new operation", "[operation]") {
+TEST_CASE("reverse preserves element values", "[reverse]") {
     auto tuple = st::tuple_t(1, 2, 3);
 
     SECTION("basic functionality") {
-        auto result = st::my_operation(tuple);
-        REQUIRE(result == expected_value);
+        auto result = st::reverse(tuple);
+        REQUIRE(result == st::tuple_t(3, 2, 1));
     }
 
     SECTION("edge cases") {
-        auto empty_tuple = st::tuple_t<>();
-        // Test edge cases
+        constexpr auto single = st::tuple_t(42);
+        STATIC_REQUIRE(st::reverse(single) == single);
     }
 }
 ```
@@ -129,16 +129,16 @@ TEST_CASE("my new operation", "[operation]") {
  * Performs a left-fold reduction over a tuple.
  * @tparam F The functor type to fold the tuple with.
  * @tparam B The fold operation base type.
- * @tparam I The tuple sequence indeces.
+ * @tparam I The tuple sequence indices.
  * @tparam T The tuple's element members types.
  * @param t The tuple to fold.
  * @param lambda The functor used to fold the tuple with.
  * @param base The folding base value.
  * @return The fold resulting value.
  */
-template <typename F, typename B, size_t ...I, typename ...T>
-SUPERTUPLE_CONSTEXPR decltype(auto) foldl(
-    const tuple_t<detail::identity_t<std::index_sequence<I...>>, T...>& t
+template <typename F, typename B, id_t ...I, typename ...T>
+SUPERTUPLE_CUDA_CONSTEXPR decltype(auto) foldl(
+    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t
   , F&& lambda, B&& base
 );
 ```
@@ -208,7 +208,7 @@ supertuple/
 
 ## Performance Considerations
 
-- Maintain zero runtime overhead for `constexpr` operations
+- Preserve constant evaluation where supported and measure runtime costs
 - Avoid unnecessary copies
 - Use perfect forwarding where appropriate
 - Consider compile-time evaluation opportunities

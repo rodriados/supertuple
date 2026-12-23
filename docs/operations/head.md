@@ -5,11 +5,8 @@
 Retrieve the first element of a tuple.
 
 ```cpp
-template <id_t ...I, typename ...T>
-decltype(auto) head(const detail::tuple_t<detail::id_sequence_t<0, I...>, T...>& t) noexcept;
-
-template <id_t ...I, typename ...T>
-decltype(auto) head(detail::tuple_t<detail::id_sequence_t<0, I...>, T...>&& t) noexcept;
+decltype(auto) head(const T& tuple) noexcept;
+decltype(auto) head(T&& tuple) noexcept;
 ```
 
 ## Category
@@ -35,8 +32,7 @@ A reference to the first element (const-qualified or move, depending on input).
 ## Behavior
 
 - **Returns:** First element of the tuple (index 0).
-- **Move Support:** If called on an rvalue tuple, returns an rvalue reference.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Move Support:** For an owned value in a mutable rvalue tuple, returns an rvalue reference.
 - **Requires:** Non-empty tuple.
 
 ## Use Cases
@@ -50,6 +46,7 @@ A reference to the first element (const-qualified or move, depending on input).
 
 ```cpp
 #include <supertuple/api.h>
+#include <type_traits>
 
 namespace st = supertuple;
 

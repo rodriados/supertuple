@@ -5,13 +5,8 @@
 Create a tuple of references from variables or array references.
 
 ```cpp
-template <typename ...T>
 decltype(auto) tie(T&... ref) noexcept;
-
-template <typename T, size_t N>
 decltype(auto) tie(T (&ref)[N]) noexcept;
-
-template <typename T, size_t N>
 decltype(auto) tie(T (&&ref)[N]) noexcept;
 ```
 
@@ -60,25 +55,28 @@ A tuple of references (`tuple_t<T&...>` or `ntuple_t<T&, N>` for arrays).
 
 ```cpp
 #include <supertuple/api.h>
+#include <cassert>
 
 namespace st = supertuple;
 
-// Example 1: Tie individual variables
-int x = 10, y = 20, z = 30;
-auto refs = st::tie(x, y, z);
+int main() {
+    // Example 1: Tie individual variables
+    int x = 10, y = 20, z = 30;
+    auto refs = st::tie(x, y, z);
 
-// Access references
-ST::get<0>(refs) = 100;  // Modifies x
-x = 100;  // Confirmed
+    // Access references
+    st::get<0>(refs) = 100;  // Modifies x
+    assert(x == 100);
 
-// Example 2: Tie array
-int arr[3] = {1, 2, 3};
-auto arr_refs = st::tie(arr);
+    // Example 2: Tie array
+    int arr[3] = {1, 2, 3};
+    auto arr_refs = st::tie(arr);
 
-// Example 3: Use with structured bindings (C++17)
-int a = 5, b = 15;
-auto [ref_a, ref_b] = st::tie(a, b);
-ref_a = 50;  // Modifies a
+    // Example 3: Use with structured bindings (C++17)
+    int a = 5, b = 15;
+    auto [ref_a, ref_b] = st::tie(a, b);
+    ref_a = 50;  // Modifies a
+}
 ```
 
 ## Related Operations

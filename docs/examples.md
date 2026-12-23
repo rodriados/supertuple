@@ -1,6 +1,8 @@
 # Examples
 
-This document provides practical examples demonstrating SuperTuple usage in various scenarios.
+Examples with includes are self-contained. The shorter snippets assume
+`namespace st = supertuple;` inside a program with `<supertuple/api.h>`,
+`<algorithm>`, `<climits>`, `<cmath>` and `<string>`.
 
 ## Basic Usage
 
@@ -23,8 +25,8 @@ int main() {
     // Structured bindings
     auto [a, b, c, d, e] = numbers;
 
-    // Modify elements (creates new tuple)
-    auto modified = st::set<2>(numbers, 99);  // tuple_t(1, 2, 99, 4, 5)
+    // Modify an element in place
+    st::set<2>(numbers, 99);  // tuple_t(1, 2, 99, 4, 5)
 
     return 0;
 }
@@ -93,7 +95,7 @@ auto strings = st::apply(numbers, [](auto x) { return std::to_string(x); });
 auto added = st::apply(numbers, [](auto x, auto y) { return x + y; }, 10);  // tuple_t(11, 12, 13, 14, 15)
 
 // Convert types
-auto doubles = st::convert<double>(numbers);  // tuple_t(1.0, 2.0, 3.0, 4.0, 5.0)
+auto doubles = st::apply(numbers, [](int n) { return static_cast<double>(n); });
 ```
 
 ### Zipping for Element-wise Operations
@@ -109,7 +111,7 @@ auto sums = st::zipwith(a, b, [](auto x, auto y) { return x + y; });      // tup
 auto products = st::zipwith(a, b, [](auto x, auto y) { return x * y; });  // tuple_t(5, 12, 21, 32)
 
 // Create pairs
-auto pairs = st::zip(a, b);  // tuple_t(tuple_t(1,5), tuple_t(2,6), tuple_t(3,7), tuple_t(4,8))
+auto pairs = st::zip(a, b);  // tuple of pair_t values
 
 // Distance calculation
 auto x_coords = st::tuple_t(1.0, 2.0, 3.0);
@@ -153,7 +155,7 @@ using point_t = st::ntuple_t<double, N>;
 
 // Vector length (Euclidean norm)
 template <size_t N>
-constexpr double length(const point_t<N>& p) {
+double length(const point_t<N>& p) {
     return std::sqrt(st::foldl(
         st::apply(p, [](auto x) { return x * x; }),
         [](auto acc, auto x) { return acc + x; }
@@ -162,7 +164,7 @@ constexpr double length(const point_t<N>& p) {
 
 // Euclidean distance between points
 template <size_t N>
-constexpr double distance(const point_t<N>& a, const point_t<N>& b) {
+double distance(const point_t<N>& a, const point_t<N>& b) {
     return std::sqrt(st::foldl(
         st::zipwith(a, b, [](auto x, auto y) { return (y - x) * (y - x); }),
         [](auto acc, auto x) { return acc + x; }
@@ -181,13 +183,13 @@ constexpr double dot(const point_t<N>& a, const point_t<N>& b) {
 
 // Vector addition
 template <size_t N>
-constexpr point_t<N> add(const point_t<N>& a, const point_t<N>& b) {
+constexpr auto add(const point_t<N>& a, const point_t<N>& b) {
     return st::zipwith(a, b, [](auto x, auto y) { return x + y; });
 }
 
 // Scalar multiplication
 template <size_t N>
-constexpr point_t<N> scale(const point_t<N>& p, double s) {
+constexpr auto scale(const point_t<N>& p, double s) {
     return st::apply(p, [](auto x, auto s) { return x * s; }, s);
 }
 
@@ -211,37 +213,15 @@ int main() {
 ### Data Processing Pipeline
 
 ```cpp
-#include <vector>
 #include <supertuple/api.h>
 
 namespace st = supertuple;
 
-// Example: Process a collection of data points
-struct DataPoint {
-    double x, y;
-    std::string label;
-};
-
-std::vector<DataPoint> process_data(const std::vector<DataPoint>& data) {
-    // Convert to tuple representation for functional processing
-    // (This is a simplified example - in practice you'd work with tuples directly)
-
-    // Example pipeline: filter, transform, aggregate
-    auto values = st::tuple_t(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
-
-    // Filter even numbers
-    auto evens = st::tuple_t(2, 4, 6, 8, 10);  // In real code, you'd filter programmatically
-
-    // Transform: square each value
-    auto squared = st::apply(evens, [](auto x) { return x * x; });
-
-    // Aggregate: sum of squares
-    auto sum_squares = st::foldl(squared, [](auto acc, auto x) { return acc + x; }, 0);
-
-    // Running statistics
-    auto running_sums = st::scanl(evens, [](auto acc, auto x) { return acc + x; }, 0);
-
-    return data;  // Placeholder
+int main() {
+    constexpr auto samples = st::tuple_t(2, 4, 6);
+    constexpr auto squares = st::apply(samples, [](int x) { return x * x; });
+    constexpr auto totals = st::scanl(squares, [](int a, int b) { return a + b; }, 0);
+    static_assert(totals == st::tuple_t(0, 4, 20, 56));
 }
 ```
 
@@ -259,9 +239,7 @@ constexpr auto fibonacci() {
     else if constexpr (N == 1) return st::tuple_t(0, 1);
     else {
         constexpr auto prev = fibonacci<N-1>();
-        constexpr auto last_two = st::tail(st::init(prev));
-        constexpr auto next_val = st::foldl(last_two, [](auto acc, auto x) { return acc + x; }, 0);
-        return st::append(prev, next_val);
+        return st::append(prev, st::get<N-2>(prev) + st::get<N-1>(prev));
     }
 }
 
@@ -271,27 +249,10 @@ constexpr auto factorials = st::scanl(factorial_tuple,
     [](auto acc, auto x) { return acc * x; }, 1);
 // Result: tuple_t(1, 1, 2, 6, 24, 120)
 
-// Prime checking (simplified)
-constexpr bool is_prime(int n) {
-    if (n <= 1) return false;
-    if (n <= 3) return true;
-    if (n % 2 == 0 || n % 3 == 0) return false;
-
-    constexpr auto divisors = st::tuple_t(5, 7, 11, 13, 17, 19, 23);
-    return st::foldl(
-        st::apply(divisors, [n](auto d) { return n % d != 0; }),
-        [](auto acc, auto x) { return acc && x; },
-        true
-    );
-}
-
 int main() {
-    constexpr auto fib10 = fibonacci<10>();  // Computed at compile time
+    constexpr auto fib10 = fibonacci<10>();
     static_assert(st::get<10>(fib10) == 55);
-
-    static_assert(is_prime(17) == true);
-    static_assert(is_prime(18) == false);
-
+    static_assert(st::last(factorials) == 120);
     return 0;
 }
 ```
@@ -303,14 +264,14 @@ int main() {
 
 namespace st = supertuple;
 
-void array_example() {
+int main() {
     double arr[5] = {1.0, 2.0, 3.0, 4.0, 5.0};
 
     // Create tuple referencing array
     auto tuple = st::tie(arr);
 
     // Modify through tuple (affects original array)
-    auto modified = st::set<2>(tuple, 99.0);
+    st::set<2>(tuple, 99.0);
     // arr[2] is now 99.0
 
     // Apply operations

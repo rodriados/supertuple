@@ -5,17 +5,8 @@
 Extract specific elements from a tuple by their indices.
 
 ```cpp
-template <id_t ...K, id_t ...I, typename ...T>
-decltype(auto) select(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    std::index_sequence<K...>
-);
-
-template <id_t ...K, id_t ...I, typename ...T>
-decltype(auto) select(
-    detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t,
-    std::index_sequence<K...>
-);
+decltype(auto) select(const T& tuple, std::index_sequence<I...> indices);
+decltype(auto) select(T&& tuple, std::index_sequence<I...> indices);
 ```
 
 ## Category
@@ -41,12 +32,11 @@ A new tuple containing only the selected elements in the specified index order.
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying the input.
+- **Creates New:** Copies owned elements from lvalues and can move them from rvalues.
 - **Index Sequence:** Indices specify which elements to extract and in what order.
 - **Reordering:** Indices don't need to be in order; duplicates are allowed.
 - **Type Construction:** Result type matches the types at selected indices.
-- **Move Support:** Elements are moved if input is rvalue.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Move Support:** Selecting an index twice from an rvalue can read an already moved-from element.
 
 ## Use Cases
 
@@ -60,6 +50,7 @@ A new tuple containing only the selected elements in the specified index order.
 
 ```cpp
 #include <supertuple/api.h>
+#include <utility>
 
 namespace st = supertuple;
 

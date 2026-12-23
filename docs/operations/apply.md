@@ -5,17 +5,8 @@
 Apply a function to all elements of a tuple, creating a new tuple with transformed values.
 
 ```cpp
-template <typename F, typename ...A, id_t ...I, typename ...T>
-decltype(auto) apply(
-    const detail::tuple_t<detail::id_sequence_t<I...>, T...>& t,
-    F&& lambda, A&&... args
-);
-
-template <typename F, typename ...A, id_t ...I, typename ...T>
-decltype(auto) apply(
-    detail::tuple_t<detail::id_sequence_t<I...>, T...>&& t,
-    F&& lambda, A&&... args
-);
+decltype(auto) apply(const T& tuple, F&& lambda, A&&... args);
+decltype(auto) apply(T&& tuple, F&& lambda, A&&... args);
 ```
 
 ## Category
@@ -44,12 +35,11 @@ A new tuple where each element is the result of applying the function to the cor
 
 ## Behavior
 
-- **Creates New:** Returns a new tuple without modifying the input.
+- **Order:** Results retain index order. For ordered side effects, use [foreach](foreach.md).
 - **Element-Wise:** Function is applied independently to each element.
-- **Type Change:** Element types change to function return type (if homogeneous result).
+- **Type Change:** The output tuple deduces each element independently from the corresponding call.
 - **Extra Args:** Additional arguments are passed to every function call.
-- **Perfect Forwarding:** Uses perfect forwarding for elements and arguments.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Inputs:** Owned elements of lvalue tuples are passed as const references. Rvalue tuples allow moving elements.
 
 ## Use Cases
 

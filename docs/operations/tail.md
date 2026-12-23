@@ -2,14 +2,11 @@
 
 ## Definition
 
-Return a tuple with the first element removed.
+Given a nonempty tuple, return a tuple with the first element removed.
 
 ```cpp
-template <id_t ...I, typename ...T>
-decltype(auto) tail(const detail::tuple_t<detail::id_sequence_t<0, I...>, T...>& t);
-
-template <id_t ...I, typename ...T>
-decltype(auto) tail(detail::tuple_t<detail::id_sequence_t<0, I...>, T...>&& t);
+decltype(auto) tail(const T& tuple);
+decltype(auto) tail(T&& tuple);
 ```
 
 ## Category
@@ -34,11 +31,10 @@ A new tuple containing elements 1 through N of the original tuple.
 
 ## Behavior
 
-- **Creates New Tuple:** Returns a new tuple without modifying the original.
+- **Creates New Tuple:** For an lvalue input, the result copies the retained values.
 - **Elements:** Contains all elements from index 1 to the end.
 - **Type Change:** Return tuple has one fewer element than input.
-- **Move Support:** If called on an rvalue, elements are moved.
-- **Compile-Time:** Fully `constexpr` evaluated.
+- **Move Support:** Owned elements can be moved from a mutable rvalue.
 
 ## Use Cases
 
